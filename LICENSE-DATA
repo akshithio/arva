@@ -1,0 +1,26 @@
+ARVA Data License
+
+Except where a data file or accompanying notice states otherwise, original
+ARVA-authored datasets, annotations, metadata, and released split or data
+artifacts are licensed under the Creative Commons Attribution 4.0
+International License (CC BY 4.0):
+
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/4.0/legalcode.en
+
+Attribution
+
+When sharing or adapting covered material, provide:
+
+ARVA data, Akshith Garapati, Rajiv Ranjan, Dharmendra Saraswat, and
+David I. Inouye, 2026,
+https://github.com/akshithio/arva, licensed under CC BY 4.0.
+
+Also indicate whether changes were made.
+
+Third-party material
+
+This license does not apply to third-party datasets, model weights, imagery,
+or other material that ARVA does not have authority to license. Such material
+remains under its original provider's terms. A dataset-specific notice
+overrides this general file where present.

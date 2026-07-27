@@ -1,0 +1,6 @@
+include README.md
+include LICENSE
+include LICENSE-DATA
+recursive-include docs *.md
+recursive-include examples *.py
+recursive-include src/arva py.typed
