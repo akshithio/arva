@@ -6,7 +6,19 @@ geographically. It compares split constructions, source-only transfer,
 controlled source/target label allocation, local-training references,
 worst-region behavior, and a raw-input control, all without updating the encoder.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/holdout-dark.gif">
+    <img src="docs/assets/holdout-light.gif" alt="Maps of EuroCropsML, BreizhCrops, and PASTIS-R in which each region takes a turn as the held-out target while the other regions train the probe" width="820">
+  </picture>
+</p>
+
 **Dataset:** [ARVA on Hugging Face](https://huggingface.co/datasets/akshithio/arva)
+
+The reusable package is designed for researchers evaluating their own numeric
+features or cached representations. The paper-specific benchmark loaders, model
+wrappers, experiment grid, and machine orchestration remain in the source
+repository and are not imported by the public package.
 
 ## Paper
 
@@ -16,11 +28,6 @@ Akshith Garapati, Rajiv Ranjan, Dharmendra Saraswat, and David I. Inouye. 2027.
 ARVA: Evaluating Geographic Robustness in Earth-Observation Foundation Models
 for Agricultural Deployment. In Proceedings of the 33rd ACM SIGKDD Conference
 on Knowledge Discovery and Data Mining V.1 (KDD 2027), San Jose, CA, USA.
-
-The reusable package is designed for researchers evaluating their own numeric
-features or cached representations. The paper-specific benchmark loaders, model
-wrappers, experiment grid, and machine orchestration remain in the source
-repository and are not imported by the public package.
 
 ## Scientific scope
 
@@ -36,6 +43,43 @@ ARVA does not establish universal model rankings, isolate architecture from
 pretraining or preprocessing, equate label costs across tasks, or turn a
 target-trained score into an oracle ceiling. Results remain conditional on the
 declared target population, inputs, probe, metric, and available labels.
+
+## Findings
+
+Benchmark averages hide severe regional failures. On EuroCropsML, source-only
+probes average .010 on Portugal, while the benchmark average is .083.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/regional-failures-dark.gif">
+    <img src="docs/assets/regional-failures-light.gif" alt="Per-region source-only scores for EuroCropsML, BreizhCrops, and PASTIS-R against each benchmark average, then arrows to the scores of probes trained on each region's own labels" width="820">
+  </picture>
+</p>
+
+Target-region labels are worth more than source labels at the same budget.
+Replacing a quarter of a fixed labeling budget with target-region labels
+improves all 20 primary settings by 1.6 to 14.8 points.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/label-allocation-dark.gif">
+    <img src="docs/assets/label-allocation-light.gif" alt="A fixed budget of 40 labels shifting from source-region to target-region labels while the gain on CropHarvest, EuroCropsML, BreizhCrops, and PASTIS-R rises" width="820">
+  </picture>
+</p>
+
+Split construction changes which model looks best. The highest-scoring
+representation changes in three of the four primary benchmarks.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/split-sensitivity-dark.gif">
+    <img src="docs/assets/split-sensitivity-light.gif" alt="Bar charts of each representation's score on four benchmarks, re-ranking as the split moves from stratified random to dataset-defined, geographic holdout, and spatial clustering" width="820">
+  </picture>
+</p>
+
+Learned representations do not consistently beat raw inputs. Under the
+geographic holdout, 5 of 16 learned representations do not exceed the
+raw-input control.
 
 ## Package and Python versions
 
