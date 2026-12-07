@@ -4,9 +4,18 @@ ARVA (Agricultural Robustness across Varied Areas) evaluates how frozen
 Earth-observation representations behave when a deployment population changes
 geographically. It compares split constructions, source-only transfer,
 controlled source/target label allocation, local-training references,
-worst-region behavior, and a no-encoder control without updating the encoder.
+worst-region behavior, and a raw-input control, all without updating the encoder.
 
 **Dataset:** [ARVA on Hugging Face](https://huggingface.co/datasets/akshithio/arva)
+
+## Paper
+
+ARVA is accepted at the KDD 2027 Datasets and Benchmarks Track.
+
+Akshith Garapati, Rajiv Ranjan, Dharmendra Saraswat, and David I. Inouye. 2027.
+ARVA: Evaluating Geographic Robustness in Earth-Observation Foundation Models
+for Agricultural Deployment. In Proceedings of the 33rd ACM SIGKDD Conference
+on Knowledge Discovery and Data Mining V.1 (KDD 2027), San Jose, CA, USA.
 
 The reusable package is designed for researchers evaluating their own numeric
 features or cached representations. The paper-specific benchmark loaders, model
@@ -15,13 +24,13 @@ repository and are not imported by the public package.
 
 ## Scientific scope
 
-ARVA answers three questions:
+The paper asks four questions:
 
-1. Are target-region labels more useful than the same number of source-region
-   labels?
-2. How much does the reported result depend on split construction?
-3. Do learned representations improve on task-matched raw inputs, and do
-   benchmark averages conceal severe regional failures?
+1. How severe is geographic transfer failure across regions?
+2. How much can target-region supervision reduce the gap?
+3. How does split construction change conclusions about geographic robustness?
+4. Do frozen Earth-observation foundation model representations outperform raw
+   inputs under geographic shift?
 
 ARVA does not establish universal model rankings, isolate architecture from
 pretraining or preprocessing, equate label costs across tasks, or turn a
@@ -99,8 +108,8 @@ registration fails unless the caller deliberately requests replacement.
 | Paper term | Program identifier | Target-label access | Role |
 |---|---|---:|---|
 | Stratified random split | `random_id` | No | Within-domain reference |
-| Published benchmark split | `official` | No | Dataset-released setting |
-| Geographic holdout split | `geographic_ood` | Yes | Named-region deployment transfer |
+| Dataset-defined split | `official` | No | Dataset-released setting |
+| Geographic holdout | `geographic_ood` | Yes | Named-region deployment transfer |
 | Spatial clustering split | `spatial_cluster_ood` | No | Coordinate-derived split sensitivity |
 
 Only the geographic holdout supplies a disjoint target-label pool. Spatial
@@ -132,6 +141,20 @@ Release verification installs the wheel in a clean environment, runs
 `pip check`, imports from outside the repository, executes the complete
 synthetic workflow, installs the `geo` extra, and inspects wheel and source
 distribution contents before any publication.
+
+## Citation
+
+```bibtex
+@inproceedings{garapati2027arva,
+  title     = {{ARVA}: Evaluating Geographic Robustness in Earth-Observation Foundation Models for Agricultural Deployment},
+  author    = {Garapati, Akshith and Ranjan, Rajiv and Saraswat, Dharmendra and Inouye, David I.},
+  booktitle = {Proceedings of the 33rd ACM SIGKDD Conference on Knowledge Discovery and Data Mining V.1},
+  series    = {KDD '27},
+  year      = {2027},
+  address   = {San Jose, CA, USA},
+  publisher = {Association for Computing Machinery},
+}
+```
 
 ## License
 

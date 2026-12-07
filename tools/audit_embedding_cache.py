@@ -29,8 +29,8 @@ Semantic (re-encode) evidence is never recomputed here.
     accepted only under an explicit OPERATIONAL-LINEAGE assumption (see :func:`_lineage`), which is
     weaker than proof and is recorded as such.
 
-No command-line arguments: edit CONFIG below and run it. On Gilbreth run it through a CPU Slurm job,
-never on the frontend.
+No command-line arguments: edit CONFIG below and run it. On a Slurm cluster run it as a CPU job,
+never on a login node.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ CONFIG = {
     "benchmarks": ["cropharvest", "eurocropsml", "breizhcrops", "pastis"],
     "active_models": None,   # None = every compat-eligible model for the benchmark
     "s2_only": False,        # False -> the run consumes ONLY the 'baseline' artifact
-    # False (the setting for the canonical Gilbreth source audit): a required cell that is absent
+    # False (the setting for the canonical source audit): a required cell that is absent
     # here is a FAILURE ("absent_required") and exits nonzero. True is only for auditing a machine
     # that legitimately holds a subset, and then absence is reported without failing.
     "skip_absent": False,

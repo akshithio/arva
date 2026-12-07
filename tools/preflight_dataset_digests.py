@@ -1,9 +1,7 @@
 """One-time preflight: portable content digest of each benchmark's consumed inputs.
 
-TEMPORARY UTILITY -- part of the freeze-and-run migration, to be removed before the repository's
-final-release cleanup (see the pre-release TODO). No command-line arguments: edit the CONFIG block
-below and run it. On Gilbreth this is a CPU Slurm job (it hashes tens of GB); never run it on the
-frontend.
+Part of the freeze-and-run workflow. No command-line arguments: edit the CONFIG block below and
+run it. On a Slurm cluster this is a CPU job (it hashes tens of GB); never run it on a login node.
 
 What it does, per benchmark in CONFIG["benchmarks"]:
   * enumerate EXACTLY the files the loader consumes (all inputs, minus PASTIS's unused products);

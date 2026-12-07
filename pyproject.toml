@@ -10,10 +10,10 @@ readme = "README.md"
 requires-python = ">=3.11,<3.12"
 license = { file = "LICENSE" }
 authors = [
-    { name = "Akshith Garapati", email = "agarapat@purdue.edu" },
-    { name = "Rajiv Ranjan", email = "rajiv.ranjan@plaksha.edu.in" },
-    { name = "Dharmendra Saraswat", email = "saraswat@purdue.edu" },
-    { name = "David I. Inouye", email = "dinouye@purdue.edu" },
+    { name = "Akshith Garapati" },
+    { name = "Rajiv Ranjan" },
+    { name = "Dharmendra Saraswat" },
+    { name = "David I. Inouye" },
 ]
 keywords = [
     "earth observation",

@@ -114,7 +114,7 @@ def test_pastis_cached_benchmark_paths_relocate_to_local_input(tmp_path, monkeyp
     input_root = tmp_path / "input" / "benchmarks"
     path = cache_root / "benchmark" / "pastis.pkl"
     path.parent.mkdir(parents=True)
-    old = Path("/scratch/gilbreth/agarapat/robustness/data/input/benchmarks/pastis")
+    old = Path("/old/cache/robustness/data/input/benchmarks/pastis")
     patch = PastisPatch(
         patch_id=7,
         fold=1,
