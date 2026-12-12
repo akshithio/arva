@@ -15,6 +15,27 @@ worst-region behavior, and a raw-input control, all without updating the encoder
 
 **Dataset:** [ARVA on Hugging Face](https://huggingface.co/datasets/akshithio/arva)
 
+## Released embeddings
+
+The frozen representations, labels, and splits from the paper load in three
+lines:
+
+```bash
+pip install "arva-eo[hub] @ git+https://github.com/akshithio/arva"
+```
+
+```python
+from arva.integrations.hub import load_paper_embeddings
+
+data = load_paper_embeddings("breizhcrops", "galileo", construction="geographic_ood", target="frh04")
+X_train, y_train = data.split("source_train")
+X_test, y_test = data.split("target_test")
+```
+
+This works for CropHarvest, EuroCropsML, BreizhCrops, and SustainBench-Kenya.
+`list_paper_models` and `list_paper_targets` show what each benchmark
+releases, and `load_paper_tiles` returns the PASTIS-R pixel tiles of one split.
+
 The reusable package is designed for researchers evaluating their own numeric
 features or cached representations. The paper-specific benchmark loaders, model
 wrappers, experiment grid, and machine orchestration remain in the source

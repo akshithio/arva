@@ -20,6 +20,20 @@ called. After publication, the equivalent registry install is
 `python -m pip install "arva-eo[geo]"`. Without the extra, the integration raises
 `MissingOptionalDependencyError` with that registry installation instruction.
 
+## Released paper artifacts
+
+Install the `hub` extra to download the released embeddings, labels, and
+splits from Hugging Face:
+
+```bash
+python -m pip install ".[hub]"
+```
+
+`arva.integrations.hub.load_paper_embeddings` imports `huggingface_hub` only
+when called and returns one representation aligned with its labels and one
+frozen split. `load_paper_tiles` does the same for the PASTIS-R pixel tiles.
+Without the extra, both raise `MissingOptionalDependencyError`.
+
 ## Visualization
 
 The `viz` extra installs Matplotlib. Visualization is not required to generate,

@@ -47,6 +47,9 @@ dev = [
 geo = [
     "pyproj>=3.6,<4",
 ]
+hub = [
+    "huggingface-hub>=0.24",
+]
 research = [
     "breizhcrops==0.0.4.1",
     "earthengine-api",
