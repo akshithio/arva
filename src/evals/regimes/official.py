@@ -14,6 +14,8 @@ benchmark's exact release definition is implemented explicitly:
     source_train/source_val, and the fixed 306-example ``togo-eval`` provenance as target_test. Only
     the source subdivision varies by seed.
   * BreizhCrops -- FRH01+FRH02 source_train, FRH03 source_val, FRH04 target_test. Fixed across seeds.
+  * SustainBench Kenya -- each published region-test anchor, with a fixed deterministic 90/10
+    train/validation subdivision of its published two-region source pool. Fixed across seeds.
   * PASTIS (dense) -- folds 1-3 source_train patches, fold 4 source_val patches, fold 5 target_test
     patches. Fixed across seeds, patch-level throughout.
 """
@@ -54,7 +56,7 @@ def _split(label, source_train, source_val, target_test) -> SourceTargetSplit:
 # --------------------------------------------------------------------------- #
 def iter_source_target_splits(bench, bench_mod, seed: int) -> Iterator[SourceTargetSplit]:
     if getattr(bench, "official_splits", None):
-        yield from _anchor_official(bench, bench_mod)          # EuroCropsML: fixed row-index anchors
+        yield from _anchor_official(bench, bench_mod)          # fixed row-index release anchors
     elif getattr(bench_mod, "OFFICIAL_PROVENANCE", None):
         yield from _provenance_official(bench, bench_mod, seed)  # CropHarvest: togo / togo-eval provenance
     else:
@@ -62,7 +64,7 @@ def iter_source_target_splits(bench, bench_mod, seed: int) -> Iterator[SourceTar
 
 
 def _anchor_official(bench, bench_mod) -> Iterator[SourceTargetSplit]:
-    """EuroCropsML: both release anchors (fixed row-index train/val/test), identical across seeds."""
+    """Release anchors with fixed row-index train/val/test membership, identical across seeds."""
     for holdout in bench_mod.OFFICIAL_HOLDOUTS:
         spec = bench.official_splits.get(str(holdout))
         if not spec:

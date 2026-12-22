@@ -245,6 +245,35 @@ BREIZHCROPS = BenchmarkSpec(
 BREIZHCROPS_OFFICIAL = {"train": 319_258, "val": 166_391, "test": 122_614}
 
 
+# ---- SustainBench Kenya --------------------------------------------------- #
+SUSTAINBENCH_KENYA_REGION_POPULATION: dict[str, int] = {
+    "Bungoma": 2_094,
+    "Busia": 1_954,
+    "Siaya": 1_637,
+}
+
+SUSTAINBENCH_KENYA = BenchmarkSpec(
+    benchmark="sustainbench_kenya",
+    population=5_685,
+    purge_km=0.0,
+    geographic_targets=("Bungoma", "Busia", "Siaya"),
+    id_kind="sample",
+    notes=(
+        "2017 labeled non-pilot fields; public release has no coordinates, so region LODO "
+        "has no distance purge and spatial_cluster_ood is unsupported."
+    ),
+)
+
+# The release supplies one test-region marker and one source-pool marker per
+# anchor, but no validation marker. The loader freezes a deterministic
+# class-and-region-stratified 90/10 split of each published source pool.
+SUSTAINBENCH_KENYA_OFFICIAL: dict[str, dict[str, int]] = {
+    "busia_test": {"source_pool": 3_731, "train": 3_358, "val": 373, "test": 1_954},
+    "bungoma_test": {"source_pool": 3_591, "train": 3_232, "val": 359, "test": 2_094},
+    "siaya_test": {"source_pool": 4_048, "train": 3_644, "val": 404, "test": 1_637},
+}
+
+
 # ---- PASTIS-R ------------------------------------------------------------- #
 #: Sentinel tile patch counts. Tiles are the geographic unit (every published fold spans all four
 #: tiles, so folds cannot serve as geographic units). Requires EPSG:2154 -> EPSG:4326 transform.
@@ -268,5 +297,6 @@ PASTIS_VOID_CLASS: int = 19
 
 
 ALL_SPECS: dict[str, BenchmarkSpec] = {
-    s.benchmark: s for s in (CROPHARVEST, EUROCROPML, BREIZHCROPS, PASTIS)
+    s.benchmark: s
+    for s in (CROPHARVEST, EUROCROPML, BREIZHCROPS, SUSTAINBENCH_KENYA, PASTIS)
 }

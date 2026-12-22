@@ -272,9 +272,13 @@ def iter_source_target_splits(bench, bench_mod, seed: int) -> Iterator[SourceTar
         target_rows = np.flatnonzero(groups == target)
         # the COMPLETE eligible non-target population is the source (unknown/nan domains excluded)
         source_rows = np.flatnonzero((groups != target) & ~np.isin(groups, _UNKNOWN))
-        # fail closed: every assigned source/target item must have a valid coordinate before the purge
-        _require_finite_coords(target_rows, latlon, benchmark=benchmark, target=target, kind="target")
-        _require_finite_coords(source_rows, latlon, benchmark=benchmark, target=target, kind="source")
+        # Coordinates are load-bearing only when this benchmark declares a
+        # distance or territorial purge. A named-region LODO benchmark with an
+        # explicit zero-km policy does not invent coordinates merely to apply a
+        # no-op purge.
+        if spec.purge_km > 0 or spec.footprint_exclusion:
+            _require_finite_coords(target_rows, latlon, benchmark=benchmark, target=target, kind="target")
+            _require_finite_coords(source_rows, latlon, benchmark=benchmark, target=target, kind="source")
         # purge the whole source against the ENTIRE target FIRST, then partition
         source_rows = _purge(source_rows, target_rows, latlon, spec.purge_km, where=NAME)
         # ...and, where domains are provenance labels rather than territories, additionally drop

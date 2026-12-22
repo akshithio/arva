@@ -154,10 +154,12 @@ def test_compatibility_table_excludes_only_blocked_pairs() -> None:
     assert compat.eligible_models("cropharvest") == ["presto", "olmoearth", "galileo", "raw"]
     assert compat.eligible_models("eurocropsml") == ["presto", "olmoearth", "galileo", "tessera", "raw"]
     assert compat.eligible_models("breizhcrops") == ["olmoearth", "galileo", "presto", "tessera", "raw"]
+    assert compat.eligible_models("sustainbench_kenya") == ["tessera", "olmoearth", "galileo", "presto", "raw"]
     assert compat.eligible_models("pastis") == ["tessera", "olmoearth", "galileo", "agrifm", "presto", "raw"]
 
     assert not compat.is_eligible("cropharvest", "tessera")
     assert not compat.is_eligible("cropharvest", "agrifm")
     assert not compat.is_eligible("eurocropsml", "agrifm")
     assert not compat.is_eligible("breizhcrops", "agrifm")
+    assert not compat.is_eligible("sustainbench_kenya", "agrifm")
     assert compat.is_eligible("pastis", "agrifm")

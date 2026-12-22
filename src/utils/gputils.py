@@ -409,12 +409,19 @@ def take_shard(items: list) -> list:
     return [x for i, x in enumerate(items) if i % n == idx]
 
 
-def fan_out(num_shards: int | None = None) -> int:
-    """Launch one sharded ``main.py`` per GPU in parallel; tee per-shard logs.
+def fan_out(
+    num_shards: int | None = None,
+    *,
+    entrypoint: Path | None = None,
+    log_prefix: str = "shard",
+) -> int:
+    """Launch one sharded producer process per GPU in parallel; tee per-shard logs.
 
     Each child gets ``CUDA_VISIBLE_DEVICES=i`` (so it sees exactly one GPU as cuda:0) plus the shard
     env, and runs the disjoint, round-robin subset of (model, benchmark) pairs. Returns the max child
-    exit code; falls back to a single process if no GPUs are visible.
+    exit code; falls back to a single process if no GPUs are visible. ``entrypoint`` selects a
+    dedicated producer wrapper; the historical default remains ``src/main.py``. ``log_prefix``
+    isolates that wrapper's shard logs from the canonical campaign.
 
     Each machine runs a DISJOINT set of (benchmark, model) pairs (assigned via BENCHMARKS /
     ACTIVE_MODELS in main.py), so shards are numbered locally: this box fans its own pairs across
@@ -430,6 +437,7 @@ def fan_out(num_shards: int | None = None) -> int:
     per_shard_cores = max(1, (os.cpu_count() or 2) // local_gpus)
     visible_gpu_ids = _visible_gpu_ids(local_gpus)
     procs = []
+    command = [sys.executable, "-u", str(entrypoint)] if entrypoint else [sys.executable, "-u", "main.py"]
     for i in range(local_gpus):
         shard = base + i
         env = {
@@ -440,9 +448,9 @@ def fan_out(num_shards: int | None = None) -> int:
             "LOKY_MAX_CPU_COUNT": str(per_shard_cores),
             "RB_PARENT_LOG_CAPTURE": "1",
         }
-        log = open(log_dir / f"shard_{shard}.log", "w")
+        log = open(log_dir / f"{log_prefix}_{shard}.log", "w")
         proc = subprocess.Popen(
-            [sys.executable, "-u", "main.py"],
+            command,
             cwd=str(REPO / "src"),
             env=env,
             stdout=log,

@@ -68,6 +68,11 @@ CONFIG = {
 
 def _consumed_files(benchmark: str, root: Path) -> list[str]:
     """Sorted portable relative POSIX paths of exactly the files a benchmark's loader reads."""
+    if benchmark == "sustainbench_kenya":
+        archive = root / "crop_type_kenya.zip"
+        if not archive.is_file():
+            raise FileNotFoundError(f"SustainBench Kenya archive missing: {archive}")
+        return [archive.name]
     if benchmark == "pastis":
         # The release also ships large UNUSED products (descending-orbit S1D, instance
         # annotations). Hash only what the loader consumes: metadata + S2 + S1A + TARGET.

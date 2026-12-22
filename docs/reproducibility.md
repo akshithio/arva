@@ -27,10 +27,17 @@ and probe fits are deterministic for the same benchmark and seed.
 
 Public result artifacts retain one row per target and seed. They do not silently
 pool regions or task metrics. For paper-style uncertainty, compute paired
-effects within target and seed, average seeds within each target, weight target
-regions equally, and treat target region as the primary resampling unit. With
-only three or four targets, show every target and treat intervals as
-descriptive.
+effects within target and seed, average seeds within each target, and weight
+target regions equally. Then report two summaries:
+
+- A within-region test shows whether the effect is nonzero on the evaluated
+  regions. It combines the paired t intervals over the seeds in each region with
+  equal region weight.
+- An across-region summary shows how much the effect varies between regions. Use
+  a 95% bootstrap over target regions when there are many targets, and the
+  minimum, median, and maximum region mean when there are three or four.
+
+`tools/within_region_tests.py` computes both for the paper's comparisons.
 
 ## Scientific invariants
 

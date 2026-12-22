@@ -20,7 +20,8 @@ Both layers preserve:
 
 The research source additionally handles:
 
-- CropHarvest, EuroCropsML, BreizhCrops, and dense PASTIS-R loaders;
+- CropHarvest, EuroCropsML, BreizhCrops, SustainBench-Kenya, and dense PASTIS-R
+  loaders;
 - five frozen representation systems and their native modality contracts;
 - patch-atomic segmentation budgets and pixel streaming;
 - paper compatibility exclusions and common-input controls;
@@ -29,6 +30,45 @@ The research source additionally handles:
 
 These details are not generic defaults. They remain in the source tree rather
 than leaking into the `arva` namespace.
+
+## SustainBench-Kenya
+
+SustainBench-Kenya has its own scripts because it runs three split constructions
+instead of four. The public release has no field coordinates, so spatial
+clustering is unsupported and the geographic holdout has no distance purge.
+
+```bash
+bash tools/download_sustainbench_kenya.sh
+python tools/preflight_dataset_digests.py
+python tools/generate_sustainbench_kenya_splits.py
+python tools/run_sustainbench_kenya.py
+```
+
+Set `benchmarks` to `["sustainbench_kenya"]` in the preflight CONFIG block, and
+export the digest it prints as `DATA_FINGERPRINT` before generating the splits.
+The scripts use seeds 0 to 7, and the generated splits match the released files.
+
+## Probe checks and within-region tests
+
+Three scripts reproduce the checks around the main experiment. Each has a CONFIG
+block at the top and takes no command-line arguments.
+
+- `tools/run_probe_checks.py` refits the probes with 128-dimension PCA, with
+  target labels drawn by spatial cluster, or with a selected regularization
+  strength.
+- `tools/summarize_probe_checks.py` compares those rows with the released ones.
+- `tools/within_region_tests.py` computes the within-region tests and the
+  across-region summaries from the released rows alone.
+
+They read the released files from these places in a source checkout:
+
+| Dataset path | Checkout path |
+|---|---|
+| `cache/benchmark/`, `cache/embeddings/` | `data/cache/benchmark/`, `data/cache/embeddings/` |
+| `cache/cache.json` | `data/logs/cache.json` |
+| `splits/` | `data/splits/` |
+| `splits.json` | `data/logs/splits.json` |
+| `results/` | `data/results/` |
 
 ## Compatibility boundary
 

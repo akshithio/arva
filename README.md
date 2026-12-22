@@ -49,16 +49,17 @@ Akshith Garapati, Rajiv Ranjan, Dharmendra Saraswat, and David I. Inouye. 2027.
 ARVA: Evaluating Geographic Robustness in Earth-Observation Foundation Models
 for Agricultural Deployment. In Proceedings of the 33rd ACM SIGKDD Conference
 on Knowledge Discovery and Data Mining V.1 (KDD 2027), San Jose, CA, USA.
+<https://doi.org/10.1145/3862868.3871579>
 
 ## Scientific scope
 
 The paper asks four questions:
 
-1. How severe is geographic transfer failure across regions?
-2. How much can target-region supervision reduce the gap?
+1. How much does performance drop in a held-out region?
+2. How much do target-region labels help?
 3. How does split construction change conclusions about geographic robustness?
-4. Do frozen Earth-observation foundation model representations outperform raw
-   inputs under geographic shift?
+4. Are frozen Earth-observation foundation model representations better than raw
+   inputs?
 
 ARVA does not establish universal model rankings, isolate architecture from
 pretraining or preprocessing, equate label costs across tasks, or turn a
@@ -79,7 +80,8 @@ probes average .010 on Portugal, while the benchmark average is .083.
 
 Target-region labels are worth more than source labels at the same budget.
 Replacing a quarter of a fixed labeling budget with target-region labels
-improves all 20 primary settings by 1.6 to 14.8 points.
+improves all 20 primary settings by 1.6 to 14.8 points, and all five
+SustainBench-Kenya settings by 7.1 to 17.7 points.
 
 <p align="center">
   <picture>
@@ -89,7 +91,9 @@ improves all 20 primary settings by 1.6 to 14.8 points.
 </p>
 
 Split construction changes which model looks best. The highest-scoring
-representation changes in three of the four primary benchmarks.
+representation changes in three of the four primary benchmarks, and one
+representation's score moves by up to 20.1 points between held-out splits of the
+same benchmark.
 
 <p align="center">
   <picture>
@@ -100,7 +104,7 @@ representation changes in three of the four primary benchmarks.
 
 Learned representations do not consistently beat raw inputs. Under the
 geographic holdout, 5 of 16 learned representations do not exceed the
-raw-input control.
+raw-input control. On SustainBench-Kenya, all four exceed it.
 
 ## Package and Python versions
 
@@ -218,6 +222,7 @@ distribution contents before any publication.
   year      = {2027},
   address   = {San Jose, CA, USA},
   publisher = {Association for Computing Machinery},
+  doi       = {10.1145/3862868.3871579},
 }
 ```
 

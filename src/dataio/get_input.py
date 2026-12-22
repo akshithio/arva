@@ -212,6 +212,7 @@ LOADERS: dict[str, str] = {
     "cropharvest": "evals.benchmarks.cropharvest",
     "eurocropsml": "evals.benchmarks.eurocropsml",
     "breizhcrops": "evals.benchmarks.breizhcrops",
+    "sustainbench_kenya": "evals.benchmarks.sustainbench_kenya",
     "pastis": "evals.benchmarks.pastis",
 }
 

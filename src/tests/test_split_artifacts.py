@@ -251,6 +251,18 @@ def test_missing_log_is_refused(tmp_path):
         SA.load_tabular_splits(_root(tmp_path), "toy", np.array(["a"], dtype=object), ["random_id"], [0])
 
 
+def test_dedicated_benchmark_log_is_preferred_without_replacing_central(tmp_path):
+    root = _root(tmp_path)
+    central = SA.default_log_path(root)
+    dedicated = SA.benchmark_log_path(root, "toy")
+    central.parent.mkdir(parents=True, exist_ok=True)
+    central.write_text('{"leaves":[{"benchmark":"other"}]}\n')
+    dedicated.write_text('{"leaves":[{"benchmark":"toy"}]}\n')
+
+    assert SA.resolved_log_path(root, "toy") == dedicated
+    assert SA.resolved_log_path(root, "other") == central
+
+
 # --------------------------------------------------------------------------- #
 # Dense (PASTIS) leaves are patch-level; official/geographic structural checks
 # --------------------------------------------------------------------------- #

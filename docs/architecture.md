@@ -21,12 +21,13 @@ is:
 The repository also retains the validated experiment implementation:
 
 - `src/main.py` contains the frozen experiment configuration and orchestration.
-- `src/dataio/` and `src/evals/benchmarks/` contain the four paper dataset
+- `src/dataio/` and `src/evals/benchmarks/` contain the five paper dataset
   implementations.
 - `src/models/` contains model-specific wrappers.
 - `src/evals/` and `src/utils/` contain dense PASTIS-R evaluation, cache
   provenance, completion validation, paper contrasts, and scheduler support.
-- `tools/` contains split generation, cache audit, and migration utilities.
+- `tools/` contains split generation, cache audit, and migration utilities, the
+  SustainBench-Kenya run, and the paper's probe checks and within-region tests.
 
 Those modules remain available from a source checkout for paper reproduction,
 but they are not installed by the public wheel and do not define the public API.

@@ -16,7 +16,7 @@ import pytest
 
 from utils import cacheutils as C
 
-BENCHES = ["cropharvest", "eurocropsml", "breizhcrops", "pastis"]
+BENCHES = ["cropharvest", "eurocropsml", "breizhcrops", "sustainbench_kenya", "pastis"]
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def _tmp_residue(d):
     return sorted(p.name for p in d.glob("*.tmp")) + sorted(p.name for p in d.glob(".*.tmp"))
 
 
-def test_canonical_path_for_all_four_benchmarks(cache):
+def test_canonical_path_for_all_benchmarks(cache):
     for b in BENCHES:
         assert C.benchmark_cache_path(b) == cache.dir / f"{b}.pkl"
 

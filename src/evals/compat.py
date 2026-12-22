@@ -2,13 +2,24 @@
 
 from __future__ import annotations
 
-BENCHMARKS: tuple[str, ...] = ("cropharvest", "eurocropsml", "breizhcrops", "pastis")
+BENCHMARKS: tuple[str, ...] = (
+    "cropharvest",
+    "eurocropsml",
+    "breizhcrops",
+    "sustainbench_kenya",
+    "pastis",
+)
 MODEL_ORDER: tuple[str, ...] = ("presto", "tessera", "agrifm", "olmoearth", "galileo", "raw")
 
 BLOCKED_MODELS: dict[str, set[str]] = {
     "cropharvest": {"tessera", "agrifm"},
     "eurocropsml": {"agrifm"},
     "breizhcrops": {"agrifm"},
+    # The release is one field-level time series per example. AgriFM's tabular
+    # adapter expands that vector into a constant 32x32 tile, which provides no
+    # spatial structure to its video backbone and is excluded consistently with
+    # the other tabular benchmarks.
+    "sustainbench_kenya": {"agrifm"},
 }
 
 RUN_RANK: dict[tuple[str, str], int] = {
@@ -23,6 +34,10 @@ RUN_RANK: dict[tuple[str, str], int] = {
     ("breizhcrops", "tessera"): 6,
     ("breizhcrops", "olmoearth"): 1,
     ("breizhcrops", "galileo"): 1,
+    ("sustainbench_kenya", "presto"): 4,
+    ("sustainbench_kenya", "tessera"): 1,
+    ("sustainbench_kenya", "olmoearth"): 1,
+    ("sustainbench_kenya", "galileo"): 1,
     ("pastis", "presto"): 8,
     ("pastis", "tessera"): 1,
     ("pastis", "agrifm"): 4,

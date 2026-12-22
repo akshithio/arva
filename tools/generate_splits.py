@@ -356,6 +356,15 @@ def _split_config() -> dict:
                 "headline_targets": list(S.BREIZHCROPS.geographic_targets),
                 "official_anchor": S.BREIZHCROPS_OFFICIAL,
             },
+            "sustainbench_kenya": {
+                "eligible_population": S.SUSTAINBENCH_KENYA.population,
+                "purge_km": S.SUSTAINBENCH_KENYA.purge_km,
+                "headline_targets": list(S.SUSTAINBENCH_KENYA.geographic_targets),
+                "region_population": dict(S.SUSTAINBENCH_KENYA_REGION_POPULATION),
+                "official_anchors": S.SUSTAINBENCH_KENYA_OFFICIAL,
+                "coordinates_available": False,
+                "spatial_cluster_ood_supported": False,
+            },
             "pastis": {
                 "eligible_population": S.PASTIS.population,
                 "purge_km": S.PASTIS.purge_km,

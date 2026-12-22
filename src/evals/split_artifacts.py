@@ -242,6 +242,17 @@ def default_log_path(splits_root: str | os.PathLike) -> Path:
     return Path(splits_root).parent / "logs" / LOG_FILENAME
 
 
+def benchmark_log_path(splits_root: str | os.PathLike, benchmark: str) -> Path:
+    """Dedicated split manifest for one additive benchmark."""
+    return Path(splits_root).parent / "logs" / f"splits-{benchmark}.json"
+
+
+def resolved_log_path(splits_root: str | os.PathLike, benchmark: str) -> Path:
+    """Prefer a benchmark manifest, falling back to the historical central one."""
+    dedicated = benchmark_log_path(splits_root, benchmark)
+    return dedicated if dedicated.is_file() else default_log_path(splits_root)
+
+
 def label_access_path(root: str | os.PathLike, benchmark: str, seed: int, holdout: str) -> Path:
     """The geographic_ood label-access CSV -- sibling of ``assignments.csv`` in the same leaf dir."""
     return leaf_dir(root, benchmark, LABEL_ACCESS_REGIME, seed, holdout) / LABEL_ACCESS_FILENAME
@@ -1080,7 +1091,7 @@ def load_tabular_splits(
     integrity come from ``data/logs/splits.json``; partitions and the per-sample ``domains`` array come
     from the verified CSVs. Hard-fails on a missing log, checksum mismatch, incomplete accounting, or a
     requested regime with zero leaves."""
-    log = read_splits_log(default_log_path(root))
+    log = read_splits_log(resolved_log_path(root, benchmark))
     ids_list = [str(s) for s in np.asarray(sample_ids).tolist()]
     if len(set(ids_list)) != len(ids_list):
         dups = sorted({s for s in ids_list if ids_list.count(s) > 1})
@@ -1137,7 +1148,7 @@ def load_dense_splits(
     the eligible patch universe; ``patch_fold`` / ``patch_tile`` values drive the official-fold /
     geographic-tile structural check (spatial cells are frozen and never rechecked). Discovery +
     integrity from the central log; splits from the verified CSVs."""
-    log = read_splits_log(default_log_path(root))
+    log = read_splits_log(resolved_log_path(root, benchmark))
     id_map = {str(int(p)): int(p) for p in patch_fold}
     eligible = set(id_map)
     by_seed: dict[int, list[LoadedDenseSplit]] = {}
