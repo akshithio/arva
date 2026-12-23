@@ -13,6 +13,8 @@ worst-region behavior, and a raw-input control, all without updating the encoder
   </picture>
 </p>
 
+**Paper:** [arXiv:2612.35743](https://arxiv.org/abs/2612.35743)
+
 **Dataset:** [ARVA on Hugging Face](https://huggingface.co/datasets/akshithio/arva)
 
 ## Released embeddings
@@ -50,6 +52,8 @@ ARVA: Evaluating Geographic Robustness in Earth-Observation Foundation Models
 for Agricultural Deployment. In Proceedings of the 33rd ACM SIGKDD Conference
 on Knowledge Discovery and Data Mining V.1 (KDD 2027), San Jose, CA, USA.
 <https://doi.org/10.1145/3862868.3871579>
+
+The paper is also on arXiv at <https://arxiv.org/abs/2612.35743>.
 
 ## Scientific scope
 
