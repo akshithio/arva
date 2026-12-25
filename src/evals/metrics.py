@@ -412,43 +412,133 @@ def _segmentation_metrics_from_confusion(conf: np.ndarray, tile_mious: list[floa
     return out
 
 
-def score_segmentation_streamed(
-    clf: Any,
+class _SegmentationScore:
+    """The running segmentation metrics of one classifier, fed one tile at a time."""
+
+    def __init__(self, clf: Any, eval_classes: np.ndarray, predict_sink: Any = None):
+        self.clf, self.eval_classes, self.predict_sink = clf, eval_classes, predict_sink
+        self.k = k = len(eval_classes)
+        self.conf = np.zeros((k, k), dtype=np.int64)
+        self.tile_mious: list[float] = []
+        self.n_pixels = 0
+        # Streaming, memory-safe pixel-level calibration, on the same convention as
+        # multiclass_calibration (see its docstring). Skipped if the probe has no predict_proba.
+        # proba columns are the probe's own classes_ (constant across tiles for one fitted clf).
+        # Pixels whose true class has no column are tracked separately: they make the full-label
+        # NLL infinite, and in union space they still owe the (0-1)^2 = 1 Brier penalty.
+        self.n_bins = 10
+        self.bin_edges = np.linspace(0.0, 1.0, self.n_bins + 1)
+        self.bin_count = np.zeros(self.n_bins)
+        self.bin_conf = np.zeros(self.n_bins)
+        self.bin_correct = np.zeros(self.n_bins)
+        self.bin_conf_s = np.zeros(self.n_bins)      # shared-class (supported pixels only)
+        self.bin_correct_s = np.zeros(self.n_bins)
+        self.nll_sum_seen = 0.0                 # accumulated over SUPPORTED pixels only
+        self.sq_sum = 0.0                       # sum over all pixels of sum_j p_j^2
+        self.sq_sum_seen = 0.0
+        self.pt_sum_seen = 0.0
+        self.n_seen = 0
+        self.cal_n = 0
+        self.confidence_sum = 0.0
+        self.entropy_sum = 0.0
+        self.cal_ok = True
+        self.proba_classes: np.ndarray | None = None
+
+    def add(self, tile_key: Any, features: np.ndarray, labels: np.ndarray) -> None:
+        proba = None
+        if self.cal_ok:
+            try:
+                proba = np.asarray(self.clf.predict_proba(features), dtype=np.float64)
+                if self.proba_classes is None:
+                    self.proba_classes = np.asarray(getattr(self.clf, "classes_", []), dtype=np.int64)
+            except (AttributeError, ValueError):
+                proba, self.cal_ok = None, False
+        if proba is not None and self.proba_classes is not None and self.proba_classes.size and proba.shape[1] == self.proba_classes.size:
+            pred = self.proba_classes[proba.argmax(axis=1)]
+            conf_px = proba.max(axis=1)
+            self.confidence_sum += float(conf_px.sum())
+            self.entropy_sum += float((-(proba * np.log(np.clip(proba, _NUM_EPS, 1.0))).sum(axis=1)).sum())
+            correct_px = (pred == labels).astype(np.float64)
+            idx = np.clip(np.digitize(conf_px, self.bin_edges[1:-1]), 0, self.n_bins - 1)
+            np.add.at(self.bin_count, idx, 1.0)
+            np.add.at(self.bin_conf, idx, conf_px)
+            np.add.at(self.bin_correct, idx, correct_px)
+            pos = np.clip(np.searchsorted(self.proba_classes, labels), 0, self.proba_classes.size - 1)
+            seen = self.proba_classes[pos] == labels
+            pt = np.where(seen, proba[np.arange(len(labels)), pos], 0.0)
+            sq_px = (proba**2).sum(axis=1)
+            # supported pixels: ordinary NLL / Brier contributions
+            self.nll_sum_seen += float(-np.log(np.clip(pt[seen], _NUM_EPS, 1.0)).sum())
+            self.pt_sum_seen += float(pt[seen].sum())
+            self.sq_sum_seen += float(sq_px[seen].sum())
+            self.sq_sum += float(sq_px.sum())
+            self.n_seen += int(seen.sum())
+            # shared-class ECE bins (supported pixels only)
+            np.add.at(self.bin_conf_s, idx[seen], conf_px[seen])
+            np.add.at(self.bin_correct_s, idx[seen], correct_px[seen])
+            self.cal_n += int(labels.size)
+        else:
+            pred = np.asarray(self.clf.predict(features))
+        if self.predict_sink is not None:  # SAME inference feeds predictions -- no second pass
+            self.predict_sink(tile_key, labels, pred)
+        lab = _as_eval_indices(labels, self.eval_classes, "segmentation labels")
+        prd = _as_eval_indices(pred, self.eval_classes, "segmentation predictions")
+        tile_conf = np.bincount(lab * self.k + prd, minlength=self.k * self.k).reshape(self.k, self.k)
+        self.conf += tile_conf
+        miou_t = _miou_from_confusion(tile_conf)
+        if not np.isnan(miou_t):
+            self.tile_mious.append(miou_t)
+        self.n_pixels += int(labels.size)
+
+    def result(self) -> dict[str, float]:
+        metrics = _segmentation_metrics_from_confusion(self.conf, self.tile_mious)
+        metrics["n_test"] = self.n_pixels
+        if self.cal_n > 0:
+            ece_all = float(np.abs(self.bin_correct - self.bin_conf).sum() / self.cal_n)
+            # Union-space Brier: EVERY pixel owes sum(oh^2)=1 on its true class, supported or not.
+            union_brier = float((self.sq_sum - 2.0 * self.pt_sum_seen + self.cal_n) / self.cal_n)
+            metrics["ece"] = ece_all
+            metrics["top_label_ece_all"] = ece_all
+            # Full-label NLL is degenerate (-log 0) if any pixel's true class had no column.
+            metrics["nll"] = float(self.nll_sum_seen / self.cal_n) if self.n_seen == self.cal_n else float("inf")
+            metrics["brier"] = union_brier
+            metrics["union_brier"] = union_brier
+            metrics["unseen_prevalence"] = float(1.0 - self.n_seen / self.cal_n)
+            metrics["mean_confidence"] = float(self.confidence_sum / self.cal_n)
+            metrics["mean_entropy"] = float(self.entropy_sum / self.cal_n)
+            if self.n_seen > 0:
+                metrics["shared_ece"] = float(np.abs(self.bin_correct_s - self.bin_conf_s).sum() / self.n_seen)
+                metrics["shared_nll"] = float(self.nll_sum_seen / self.n_seen)
+                metrics["shared_brier"] = float((self.sq_sum_seen - 2.0 * self.pt_sum_seen + self.n_seen) / self.n_seen)
+            else:
+                metrics["shared_ece"] = metrics["shared_nll"] = metrics["shared_brier"] = float("nan")
+        else:
+            metrics.update(dict.fromkeys(CALIBRATION_KEYS, float("nan")))
+            metrics["mean_confidence"] = metrics["mean_entropy"] = float("nan")
+        # Persist the K×K confusion (+ the eval-class order, the probe's SEEN classes, and the
+        # per-tile mIoUs) as JSON-string fields so PASTIS per-class IoU, shared-class (restrict to
+        # seen classes), worst-region (per-holdout rows), and worst-tile bootstrap CIs are all
+        # derivable post-hoc without re-running the dense benchmark. csv.DictWriter quotes these.
+        metrics["seg_confusion"] = json.dumps(self.conf.tolist())
+        metrics["seg_eval_classes"] = json.dumps(np.asarray(self.eval_classes, dtype=np.int64).tolist())
+        metrics["seg_train_classes"] = json.dumps(np.asarray(getattr(self.clf, "classes_", []), dtype=np.int64).tolist())
+        metrics["seg_tile_mious"] = json.dumps([round(float(m), 6) for m in self.tile_mious])
+        return metrics
+
+
+def score_segmentations_streamed(
+    clfs: list[Any],
     tiles: Any,
     eval_classes: np.ndarray,
     *,
     predict_sink: Any = None,
-) -> dict[str, float]:
-    """Stream tiles ONCE, accumulating segmentation metrics. When ``predict_sink`` is given, the SAME
-    per-tile inference also feeds predictions: ``tiles`` must then yield ``(tile_key, features, labels)``
-    and ``predict_sink(tile_key, labels, pred)`` is called once per tile (a single inference pass -- never
-    a second one). With no sink, ``tiles`` yields the usual ``(features, labels)`` pairs."""
-    k = len(eval_classes)
-    conf = np.zeros((k, k), dtype=np.int64)
-    tile_mious: list[float] = []
-    n_pixels = 0
-    # Streaming, memory-safe pixel-level calibration, on the same convention as
-    # multiclass_calibration (see its docstring). Skipped if the probe has no predict_proba.
-    # proba columns are the probe's own classes_ (constant across tiles for one fitted clf).
-    # Pixels whose true class has no column are tracked separately: they make the full-label
-    # NLL infinite, and in union space they still owe the (0-1)^2 = 1 Brier penalty.
-    n_bins = 10
-    bin_edges = np.linspace(0.0, 1.0, n_bins + 1)
-    bin_count = np.zeros(n_bins)
-    bin_conf = np.zeros(n_bins)
-    bin_correct = np.zeros(n_bins)
-    bin_conf_s = np.zeros(n_bins)      # shared-class (supported pixels only)
-    bin_correct_s = np.zeros(n_bins)
-    nll_sum_seen = 0.0                 # accumulated over SUPPORTED pixels only
-    sq_sum = 0.0                       # sum over all pixels of sum_j p_j^2
-    sq_sum_seen = 0.0
-    pt_sum_seen = 0.0
-    n_seen = 0
-    cal_n = 0
-    confidence_sum = 0.0
-    entropy_sum = 0.0
-    cal_ok = True
-    proba_classes: np.ndarray | None = None
+) -> list[dict[str, float]]:
+    """Stream tiles ONCE, accumulating the segmentation metrics of every classifier. When ``predict_sink``
+    is given, the SAME per-tile inference also feeds predictions: ``tiles`` must then yield
+    ``(tile_key, features, labels)`` and ``predict_sink(tile_key, labels, pred)`` is called once per tile
+    and classifier (a single inference pass -- never a second one). With no sink, ``tiles`` yields the
+    usual ``(features, labels)`` pairs."""
+    scores = [_SegmentationScore(clf, eval_classes, predict_sink) for clf in clfs]
     with perf.measure("probe.score/segmentation_streamed", n_features=-1):
         for item in tiles:
             if predict_sink is not None:
@@ -459,81 +549,17 @@ def score_segmentation_streamed(
             if labels.size == 0:
                 continue
             features = np.asarray(features, dtype=np.float32)
-            scoring_clf = clf
-            proba = None
-            if cal_ok:
-                try:
-                    proba = np.asarray(scoring_clf.predict_proba(features), dtype=np.float64)
-                    if proba_classes is None:
-                        proba_classes = np.asarray(getattr(scoring_clf, "classes_", []), dtype=np.int64)
-                except (AttributeError, ValueError):
-                    proba, cal_ok = None, False
-            if proba is not None and proba_classes is not None and proba_classes.size and proba.shape[1] == proba_classes.size:
-                pred = proba_classes[proba.argmax(axis=1)]
-                conf_px = proba.max(axis=1)
-                confidence_sum += float(conf_px.sum())
-                entropy_sum += float((-(proba * np.log(np.clip(proba, _NUM_EPS, 1.0))).sum(axis=1)).sum())
-                correct_px = (pred == labels).astype(np.float64)
-                idx = np.clip(np.digitize(conf_px, bin_edges[1:-1]), 0, n_bins - 1)
-                np.add.at(bin_count, idx, 1.0)
-                np.add.at(bin_conf, idx, conf_px)
-                np.add.at(bin_correct, idx, correct_px)
-                pos = np.clip(np.searchsorted(proba_classes, labels), 0, proba_classes.size - 1)
-                seen = proba_classes[pos] == labels
-                pt = np.where(seen, proba[np.arange(len(labels)), pos], 0.0)
-                sq_px = (proba**2).sum(axis=1)
-                # supported pixels: ordinary NLL / Brier contributions
-                nll_sum_seen += float(-np.log(np.clip(pt[seen], _NUM_EPS, 1.0)).sum())
-                pt_sum_seen += float(pt[seen].sum())
-                sq_sum_seen += float(sq_px[seen].sum())
-                sq_sum += float(sq_px.sum())
-                n_seen += int(seen.sum())
-                # shared-class ECE bins (supported pixels only)
-                np.add.at(bin_conf_s, idx[seen], conf_px[seen])
-                np.add.at(bin_correct_s, idx[seen], correct_px[seen])
-                cal_n += int(labels.size)
-            else:
-                pred = np.asarray(scoring_clf.predict(features))
-            if predict_sink is not None:  # SAME inference feeds predictions -- no second pass
-                predict_sink(tile_key, labels, pred)
-            lab = _as_eval_indices(labels, eval_classes, "segmentation labels")
-            prd = _as_eval_indices(pred, eval_classes, "segmentation predictions")
-            tile_conf = np.bincount(lab * k + prd, minlength=k * k).reshape(k, k)
-            conf += tile_conf
-            miou_t = _miou_from_confusion(tile_conf)
-            if not np.isnan(miou_t):
-                tile_mious.append(miou_t)
-            n_pixels += int(labels.size)
-    metrics = _segmentation_metrics_from_confusion(conf, tile_mious)
-    metrics["n_test"] = n_pixels
-    if cal_n > 0:
-        ece_all = float(np.abs(bin_correct - bin_conf).sum() / cal_n)
-        # Union-space Brier: EVERY pixel owes sum(oh^2)=1 on its true class, supported or not.
-        union_brier = float((sq_sum - 2.0 * pt_sum_seen + cal_n) / cal_n)
-        metrics["ece"] = ece_all
-        metrics["top_label_ece_all"] = ece_all
-        # Full-label NLL is degenerate (-log 0) if any pixel's true class had no column.
-        metrics["nll"] = float(nll_sum_seen / cal_n) if n_seen == cal_n else float("inf")
-        metrics["brier"] = union_brier
-        metrics["union_brier"] = union_brier
-        metrics["unseen_prevalence"] = float(1.0 - n_seen / cal_n)
-        metrics["mean_confidence"] = float(confidence_sum / cal_n)
-        metrics["mean_entropy"] = float(entropy_sum / cal_n)
-        if n_seen > 0:
-            metrics["shared_ece"] = float(np.abs(bin_correct_s - bin_conf_s).sum() / n_seen)
-            metrics["shared_nll"] = float(nll_sum_seen / n_seen)
-            metrics["shared_brier"] = float((sq_sum_seen - 2.0 * pt_sum_seen + n_seen) / n_seen)
-        else:
-            metrics["shared_ece"] = metrics["shared_nll"] = metrics["shared_brier"] = float("nan")
-    else:
-        metrics.update(dict.fromkeys(CALIBRATION_KEYS, float("nan")))
-        metrics["mean_confidence"] = metrics["mean_entropy"] = float("nan")
-    # Persist the K×K confusion (+ the eval-class order, the probe's SEEN classes, and the
-    # per-tile mIoUs) as JSON-string fields so PASTIS per-class IoU, shared-class (restrict to
-    # seen classes), worst-region (per-holdout rows), and worst-tile bootstrap CIs are all
-    # derivable post-hoc without re-running the dense benchmark. csv.DictWriter quotes these.
-    metrics["seg_confusion"] = json.dumps(conf.tolist())
-    metrics["seg_eval_classes"] = json.dumps(np.asarray(eval_classes, dtype=np.int64).tolist())
-    metrics["seg_train_classes"] = json.dumps(np.asarray(getattr(clf, "classes_", []), dtype=np.int64).tolist())
-    metrics["seg_tile_mious"] = json.dumps([round(float(m), 6) for m in tile_mious])
-    return metrics
+            for score in scores:
+                score.add(tile_key, features, labels)
+    return [score.result() for score in scores]
+
+
+def score_segmentation_streamed(
+    clf: Any,
+    tiles: Any,
+    eval_classes: np.ndarray,
+    *,
+    predict_sink: Any = None,
+) -> dict[str, float]:
+    """:func:`score_segmentations_streamed` for one classifier."""
+    return score_segmentations_streamed([clf], tiles, eval_classes, predict_sink=predict_sink)[0]

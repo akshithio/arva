@@ -105,14 +105,14 @@ class _RecFit:
 
 
 class _RecScore:
-    """Recording fake score_segmentation_streamed: mirrors the real one-pass contract -- unpacks 3-tuples
-    (tile_key, features, labels) when predict_sink is set (calling it once per tile from the SAME
-    inference) and 2-tuples otherwise -- capturing streamed patches + the pixel-level n_test."""
+    """Recording fake score_segmentations_streamed: mirrors the real one-pass contract -- unpacks 3-tuples
+    (tile_key, features, labels) when predict_sink is set (calling it once per tile and classifier from
+    the SAME inference) and 2-tuples otherwise -- capturing streamed patches + the pixel-level n_test."""
 
     def __init__(self):
         self.calls = []
 
-    def __call__(self, clf, tiles, eval_classes, *, predict_sink=None):
+    def __call__(self, clfs, tiles, eval_classes, *, predict_sink=None):
         pids, n_px = [], 0
         for item in tiles:
             if predict_sink is not None:
@@ -124,9 +124,10 @@ class _RecScore:
             pids.extend(np.unique(feats[:, 0].astype(np.int64)).tolist())
             n_px += int(len(labels))
             if predict_sink is not None:
-                predict_sink(tile_key, labels, clf.predict(feats))
-        self.calls.append({"patches": sorted(set(pids)), "n_pixels": n_px})
-        return {"miou": 0.5, "n_test": n_px}
+                for clf in clfs:
+                    predict_sink(tile_key, labels, clf.predict(feats))
+        self.calls.append({"n_clfs": len(clfs), "patches": sorted(set(pids)), "n_pixels": n_px})
+        return [{"miou": 0.5, "n_test": n_px} for _ in clfs]
 
 
 def _run(monkeypatch, *, budget=BUDGET, controlled_cap=None, percents=PERCENTS, counts=COUNTS,
@@ -134,7 +135,7 @@ def _run(monkeypatch, *, budget=BUDGET, controlled_cap=None, percents=PERCENTS, 
     data = data or _make_dense()
     fit, score = _RecFit(), _RecScore()
     monkeypatch.setattr(pastis, "fit_probe_multiclass", fit)
-    monkeypatch.setattr(pastis, "score_segmentation_streamed", score)
+    monkeypatch.setattr(pastis, "score_segmentations_streamed", score)
     meta = {"model": "raw", "benchmark": "pastis", "method": "erm", "probe_family": "logistic",
             "split_regime": SA.LABEL_ACCESS_REGIME, "holdout": "T1", "budget_type": "label_access"}
     meta.update(meta_extra or {})
@@ -308,13 +309,13 @@ def test_sweep_never_derives_a_budget_seed(monkeypatch):
 # scoring targets + n_test/n_eval_patches (pixels vs patches)
 # --------------------------------------------------------------------------- #
 def test_scored_targets_and_pixel_vs_patch_counts(monkeypatch):
-    """Every route is scored on the SAME frozen target_test patch stream and nothing else -- there is no
-    complete_target pass any more. n_test stays the evaluated PIXEL count (like every seg row);
+    """Every route is scored on the SAME frozen target_test patch stream and nothing else, in ONE pass
+    over its tiles -- there is no complete_target pass any more. n_test stays the evaluated PIXEL count (like every seg row);
     n_eval_patches is the patch count."""
     rows, _fit, score, data = _run(monkeypatch)
     test_set = set(data["test_ids"])
     n_routes = len(SA.label_access_expected_rows())
-    assert len(score.calls) == n_routes
+    assert [c["n_clfs"] for c in score.calls] == [n_routes]
     assert all(set(c["patches"]) == test_set for c in score.calls)
     assert {r["n_test"] for r in rows} == {len(test_set) * TGT_PX}
     assert {r["n_eval_patches"] for r in rows} == {len(test_set)}
@@ -452,7 +453,7 @@ def test_retired_keyword_arguments_are_gone(monkeypatch):
     two-order contract; passing one must be a hard TypeError, never silently ignored."""
     data = _make_dense()
     monkeypatch.setattr(pastis, "fit_probe_multiclass", _RecFit())
-    monkeypatch.setattr(pastis, "score_segmentation_streamed", _RecScore())
+    monkeypatch.setattr(pastis, "score_segmentations_streamed", _RecScore())
     for dead in ("matched_source_order", "fixed_removal_order", "cap_patches"):
         with pytest.raises(TypeError):
             pastis.run_probes_segmentation_label_access(
