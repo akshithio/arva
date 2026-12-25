@@ -7,10 +7,12 @@ Each has its own hyper-parameter grid and build function.
 from __future__ import annotations
 
 import hashlib
+import threading
 import warnings
 from typing import Any
 
 import numpy as np
+from joblib.externals.loky import get_reusable_executor
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -215,6 +217,14 @@ ERM_WEIGHT_METADATA: dict[str, Any] = {
 }
 
 
+def _fit_estimator(clf: Any, x: np.ndarray, y: np.ndarray, fit_kw: dict[str, Any]) -> tuple[Any, list[Any]]:
+    """Fit ``clf`` and return it with the convergence warnings it raised."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", ConvergenceWarning)
+        clf.fit(x, y, **fit_kw)
+    return clf, [w for w in caught if issubclass(w.category, ConvergenceWarning)]
+
+
 def _fit_probe(
     x: np.ndarray,
     y: np.ndarray,
@@ -233,12 +243,15 @@ def _fit_probe(
     if w is not None and family not in _WEIGHTED_FAMILIES:
         w = None
     fit_kw = {} if w is None else {f"{clf.steps[-1][0]}__sample_weight": np.asarray(w, dtype=np.float64)}
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always", ConvergenceWarning)
-        clf.fit(x, y, **fit_kw)
+    # An MLP fit is thousands of short minibatch steps that hold the interpreter lock, so fits in
+    # concurrent threads wait on each other. Each gets its own process instead.
+    if family == "mlp" and threading.current_thread() is not threading.main_thread():
+        pool = get_reusable_executor(max_workers=perf._effective_n_jobs(), timeout=300)
+        clf, convergence_warnings = pool.submit(_fit_estimator, clf, x, y, fit_kw).result()
+    else:
+        clf, convergence_warnings = _fit_estimator(clf, x, y, fit_kw)
     # Published on the fitted pipeline so the caller records the ACTUAL final-fit weights and row set.
     clf._probe_fit_meta = weight_metadata(w, x, y)
-    convergence_warnings = [w for w in caught if issubclass(w.category, ConvergenceWarning)]
     estimator = clf.steps[-1][1]
     n_iter = int(np.max(estimator.n_iter_)) if hasattr(estimator, "n_iter_") else -1
     return clf, n_iter, convergence_warnings
