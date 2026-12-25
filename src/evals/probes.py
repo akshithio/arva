@@ -379,25 +379,27 @@ def fit_probe_multiclass(
         n_samples=len(y_train), n_features=x_train.shape[1], n_classes=len(np.unique(y_train)),
     ):
         if not use_val and tune_internal and len(y_train) >= 20 and len(np.unique(y_train)) >= 2:
-            idx = np.arange(len(y_train))
-            try:
-                fit_idx, cal_idx = train_test_split(idx, test_size=0.20, random_state=seed, stratify=y_train)
-            except ValueError:
-                fit_idx, cal_idx = train_test_split(idx, test_size=0.20, random_state=seed, stratify=None)
-            best = None
-            for hp in grid:
-                clf_i, _, _ = _fit_probe(
-                    x_train[fit_idx],
-                    y_train[fit_idx],
-                    family=family,
-                    hp=hp,
-                    solver=LINEAR_MULTICLASS_SOLVER,
-                    seed=seed,
-                )
-                score = float(balanced_accuracy_score(y_train[cal_idx], clf_i.predict(x_train[cal_idx])))
-                if best is None or score > best[0]:
-                    best = (score, hp)
-            chosen_hp = best[1]
+            chosen_hp = grid[0]
+            if len(grid) > 1:  # a grid with one value leaves nothing to choose, so the 80% fits are skipped
+                idx = np.arange(len(y_train))
+                try:
+                    fit_idx, cal_idx = train_test_split(idx, test_size=0.20, random_state=seed, stratify=y_train)
+                except ValueError:
+                    fit_idx, cal_idx = train_test_split(idx, test_size=0.20, random_state=seed, stratify=None)
+                best = None
+                for hp in grid:
+                    clf_i, _, _ = _fit_probe(
+                        x_train[fit_idx],
+                        y_train[fit_idx],
+                        family=family,
+                        hp=hp,
+                        solver=LINEAR_MULTICLASS_SOLVER,
+                        seed=seed,
+                    )
+                    score = float(balanced_accuracy_score(y_train[cal_idx], clf_i.predict(x_train[cal_idx])))
+                    if best is None or score > best[0]:
+                        best = (score, hp)
+                chosen_hp = best[1]
             clf, n_iter, convergence_warnings = _fit_probe(
                 x_train,
                 y_train,
