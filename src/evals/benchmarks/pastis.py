@@ -19,7 +19,7 @@ from dataio.get_input import (
     NativeSeries,
     _synthetic_month_doy,
 )
-from evals.metrics import score_segmentation_streamed
+from evals.metrics import score_segmentation_streamed, score_segmentations_streamed
 from evals.probes import fit_probe_multiclass
 from utils import perfutils as perf
 
@@ -828,6 +828,7 @@ def run_probes_segmentation_label_access(
     if full_combined_reference:
         route_specs.append((_SA.ROUTE_SOURCE_PLUS_TARGET_FULL, 0, set(src), set(tgt), False))
 
+    fitted: list[tuple[dict[str, Any], Any]] = []
     for route, label_budget, src_patches, tgt_patches, tune_internal in route_specs:
         supervision = {
             "n_source_labels": len(src_patches), "n_target_labels": len(tgt_patches),
@@ -863,35 +864,43 @@ def run_probes_segmentation_label_access(
                     "label_budget": label_budget,
                     "seed": seed, "n_train_sub": int(len(y_tr)), **supervision, **budget_meta, **probe_meta}
 
-        def _scored_row(evaluation_split: str, patch_set: set[int], _rb: dict = row_base, _clf: Any = clf) -> dict[str, Any]:
-            # ONE streamed inference pass computes metrics AND (optionally) emits per-pixel predictions.
-            # n_test stays the number of EVALUATED PIXELS (like every seg row); n_eval_patches records the
-            # PATCH count the completion validator uses to derive the realized target-pool patch count.
-            predict_sink = None
-            if predictions_sink is not None:
-                base_record = {k: _rb[k] for k in (
-                    "model", "benchmark", "method", "split_regime", "holdout", "probe_family",
-                    "label_access_route", "label_budget", "n_source_labels", "n_target_labels",
-                    "n_total_labels", "label_budget_unit", "seed",
-                ) if k in _rb}
-                base_record["budget_type"] = "label_access"
-                base_record["evaluation_split"] = evaluation_split
+        fitted.append((row_base, clf))
 
-                def predict_sink(tile_key, labels, pred, _br=base_record):
-                    patch_id, row, col = int(tile_key[0]), int(tile_key[1]), int(tile_key[2])
-                    labels = np.asarray(labels, dtype=np.int64)
-                    pred = np.asarray(pred, dtype=np.int64)
-                    # sample_id = patch:row:col:within-tile valid-pixel index -> unique per route/split
-                    predictions_sink([{
-                        **_br, "patch_id": patch_id, "tile_row": row, "tile_col": col, "pixel_index": int(i),
-                        "sample_id": f"{patch_id}:{row}:{col}:{int(i)}",
-                        "y_true": int(labels[i]), "pred": int(pred[i]),
-                    } for i in range(labels.size)])
+    def _score(group: list[tuple[dict[str, Any], Any]], predict_sink: Any = None) -> None:
+        # n_test stays the number of EVALUATED PIXELS (like every seg row); n_eval_patches records the
+        # PATCH count the completion validator uses to derive the realized target-pool patch count.
+        tiles = stream_eval(set(test_set))
+        if predict_sink is None:
+            tiles = ((f, lab) for _k, f, lab in tiles)   # scoring-only: no identity needed
+        scored = score_segmentations_streamed([clf for _rb, clf in group], tiles, eval_classes, predict_sink=predict_sink)
+        for (row_base, _clf), scores in zip(group, scored, strict=True):
+            rows.append({**row_base, "evaluation_split": _SA.EVAL_TARGET_TEST, **scores, "n_eval_patches": len(test_set)})
 
-            tiles = stream_eval(set(patch_set))
-            if predict_sink is None:
-                tiles = ((f, lab) for _k, f, lab in tiles)   # scoring-only: no identity needed
-            scores = score_segmentation_streamed(_clf, tiles, eval_classes, predict_sink=predict_sink)
-            return {**_rb, "evaluation_split": evaluation_split, **scores, "n_eval_patches": len(patch_set)}
+    if predictions_sink is None:
+        # Every route is scored on the same tiles, so they are read from disk once for all of them.
+        if fitted:
+            _score(fitted)
+        return
 
-        rows.append(_scored_row(_SA.EVAL_TARGET_TEST, test_set))
+    # With predictions, each route keeps its own pass, so that its records stay together in the file.
+    for row_base, clf in fitted:
+        base_record = {k: row_base[k] for k in (
+            "model", "benchmark", "method", "split_regime", "holdout", "probe_family",
+            "label_access_route", "label_budget", "n_source_labels", "n_target_labels",
+            "n_total_labels", "label_budget_unit", "seed",
+        ) if k in row_base}
+        base_record["budget_type"] = "label_access"
+        base_record["evaluation_split"] = _SA.EVAL_TARGET_TEST
+
+        def predict_sink(tile_key, labels, pred, _br=base_record):
+            patch_id, row, col = int(tile_key[0]), int(tile_key[1]), int(tile_key[2])
+            labels = np.asarray(labels, dtype=np.int64)
+            pred = np.asarray(pred, dtype=np.int64)
+            # sample_id = patch:row:col:within-tile valid-pixel index -> unique per route/split
+            predictions_sink([{
+                **_br, "patch_id": patch_id, "tile_row": row, "tile_col": col, "pixel_index": int(i),
+                "sample_id": f"{patch_id}:{row}:{col}:{int(i)}",
+                "y_true": int(labels[i]), "pred": int(pred[i]),
+            } for i in range(labels.size)])
+
+        _score([(row_base, clf)], predict_sink)
