@@ -746,11 +746,24 @@ def _validate_order(order: Any, n: int, name: str) -> np.ndarray:
     return arr.astype(np.int64, copy=False)
 
 
+class RowSubset:
+    """The rows ``index`` of an array, copied only when positions within them are read."""
+
+    def __init__(self, array: np.ndarray, index: np.ndarray):
+        self.array, self.index = array, index
+
+    def __len__(self) -> int:
+        return len(self.index)
+
+    def __getitem__(self, positions: np.ndarray) -> np.ndarray:
+        return self.array[self.index[positions]]
+
+
 def _sweep_label_access_routes(
     rows: list[dict[str, Any]],
-    x_source: np.ndarray,
+    x_source: np.ndarray | RowSubset,
     y_source: np.ndarray,
-    x_pool: np.ndarray,
+    x_pool: np.ndarray | RowSubset,
     y_pool: np.ndarray,
     x_test: np.ndarray,
     y_test: np.ndarray,
@@ -848,14 +861,14 @@ def _sweep_label_access_routes(
         route_specs.append((_SA.ROUTE_SOURCE_PLUS_TARGET_FULL, 0, source_order, target_order, False))
 
     for route, budget_id, src_pos, tgt_pos, tune_internal in route_specs:
-        sx, sy = x_source[src_pos], y_source[src_pos]
-        tx, ty = x_pool[tgt_pos], y_pool[tgt_pos]
+        sy, ty = y_source[src_pos], y_pool[tgt_pos]
+        # Only x_fit stays in memory during the fit, never the parts it is built from.
         if len(sy) and len(ty):
-            x_fit, y_fit = np.concatenate([sx, tx]), np.concatenate([sy, ty])
+            x_fit, y_fit = np.concatenate([x_source[src_pos], x_pool[tgt_pos]]), np.concatenate([sy, ty])
         elif len(ty):
-            x_fit, y_fit = tx, ty
+            x_fit, y_fit = x_pool[tgt_pos], ty
         else:
-            x_fit, y_fit = sx, sy
+            x_fit, y_fit = x_source[src_pos], sy
         n_source_labels, n_target_labels = int(len(sy)), int(len(ty))
 
         cal_x, cal_y = ((x_val, y_val) if (not tune_internal and x_val is not None and len(x_val)) else (None, None))

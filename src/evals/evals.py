@@ -353,7 +353,7 @@ def run_probes_multiclass_target(
 
 def run_probes_label_access(
     rows: list[dict[str, Any]],
-    x_source: np.ndarray, x_pool: np.ndarray, x_test: np.ndarray,
+    x_source: np.ndarray | perf.RowSubset, x_pool: np.ndarray | perf.RowSubset, x_test: np.ndarray,
     y_source: np.ndarray, y_pool: np.ndarray, y_test: np.ndarray,
     seed: int,
     *,
@@ -411,7 +411,7 @@ def run_probes_label_access(
 
 def run_probes_multiclass_label_access(
     rows: list[dict[str, Any]],
-    x_source: np.ndarray, x_pool: np.ndarray, x_test: np.ndarray,
+    x_source: np.ndarray | perf.RowSubset, x_pool: np.ndarray | perf.RowSubset, x_test: np.ndarray,
     y_source: np.ndarray, y_pool: np.ndarray, y_test: np.ndarray,
     seed: int,
     *,
