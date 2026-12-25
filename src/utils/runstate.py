@@ -385,7 +385,8 @@ def _probe_cell_label_access(
         n_samples_source=len(train), n_samples_pool=len(target_pool), n_samples_test=len(target_test),
     ):
         probe_fn(
-            rows, emb[train], emb[target_pool], emb[target_test], y[train], y[target_pool], y[target_test], seed,
+            rows, perf.RowSubset(emb, train), perf.RowSubset(emb, target_pool), emb[target_test],
+            y[train], y[target_pool], y[target_test], seed,
             source_order=source, target_order=target,
             budget=int(benchmark_budget),
             percents=tuple(ALLOCATION_PERCENTS), counts=tuple(ADDITIVE_TARGET_COUNTS),
